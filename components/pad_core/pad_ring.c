@@ -1,6 +1,7 @@
 #include "pad_ring.h"
 
 #include <math.h>
+#include <stdbool.h>
 #include <string.h>
 
 #define PI 3.14159265f
@@ -10,6 +11,7 @@
 #define BREATH_MS 4000
 #define TWINKLE_MS 1600
 #define STICK_DEAD 0.15f
+#define FLICKER_MS 90
 
 pad_rgb_t pad_ring_hue(uint8_t hue)
 {
@@ -45,7 +47,24 @@ static uint8_t rainbow_at(uint32_t ms, uint32_t turn_ms, int i, int count)
     return (uint8_t)(i * 256 / count - (int)(ms % turn_ms * 256 / turn_ms));
 }
 
-void pad_ring_draw(pad_ring_effect_t effect, uint32_t ms, int16_t lx, int16_t ly, pad_rgb_t *out, int count)
+// Smooth random from 0 to 1, different for each LED.
+static float flicker(uint32_t ms, int i)
+{
+    uint32_t t = ms + (uint32_t)i * 37, step = t / FLICKER_MS;
+    float a = (scramble(step * 64 + (uint32_t)i) & 255) / 255.0f, b = (scramble((step + 1) * 64 + (uint32_t)i) & 255) / 255.0f;
+    return a + (b - a) * (float)(t % FLICKER_MS) / FLICKER_MS;
+}
+
+void pad_ring_flash(uint8_t amount, pad_rgb_t *out, int count)
+{
+    for (int i = 0; i < count; i++) {
+        out[i].r = (uint8_t)((out[i].r * (255 - amount) + 85 * amount) / 255);
+        out[i].g = (uint8_t)((out[i].g * (255 - amount) + 85 * amount) / 255);
+        out[i].b = (uint8_t)((out[i].b * (255 - amount) + 85 * amount) / 255);
+    }
+}
+
+void pad_ring_draw(pad_ring_effect_t effect, uint32_t ms, const pad_ring_live_t *live, pad_rgb_t *out, int count)
 {
     memset(out, 0, sizeof *out * (unsigned)count);
     switch (effect) {
@@ -76,7 +95,7 @@ void pad_ring_draw(pad_ring_effect_t effect, uint32_t ms, int16_t lx, int16_t ly
         }
         break;
     case PAD_RING_STICK: {
-        float x = lx / 32767.0f, y = ly / 32767.0f, push = sqrtf(x * x + y * y);
+        float x = live->lx / 32767.0f, y = live->ly / 32767.0f, push = sqrtf(x * x + y * y);
         if (push > 1) push = 1;
         float on = push < STICK_DEAD ? 0 : (push - STICK_DEAD) / (1 - STICK_DEAD);
         float aim = atan2f(x, y);                                       // clockwise from up
@@ -90,6 +109,24 @@ void pad_ring_draw(pad_ring_effect_t effect, uint32_t ms, int16_t lx, int16_t ly
         }
         break;
     }
+    case PAD_RING_TRIGGERS:
+        for (int i = 0; i < count; i++) {
+            bool right = i < count / 2;
+            int height = right ? count / 2 - 1 - i : i - count / 2;         // 0 at the bottom
+            float fill = (right ? live->rt : live->lt) / 255.0f * (count / 2) - height;
+            fill = fill < 0 ? 0 : fill > 1 ? 1 : fill;
+            pad_rgb_t c = scale(pad_ring_hue((uint8_t)(85 - 85 * height / (count / 2 - 1))), fill);   // green to red
+            c.b = (uint8_t)(c.b + 20 * (1 - fill));                         // faint blue where empty
+            out[i] = c;
+        }
+        break;
+    case PAD_RING_FIRE:
+        for (int i = 0; i < count; i++) {
+            float low = 0.5f - 0.5f * cosf((i + 0.5f) * 2 * PI / count);    // 0 at the top, 1 at the bottom
+            float heat = 0.35f * low + 0.65f * flicker(ms, i);
+            out[i] = scale(pad_ring_hue((uint8_t)(32 * heat)), 0.15f + 0.85f * heat * heat);
+        }
+        break;
     default:
         break;
     }

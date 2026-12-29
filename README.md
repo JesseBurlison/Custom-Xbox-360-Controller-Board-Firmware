@@ -48,7 +48,7 @@ You need two ESP32-S3-DevKitC-1 boards, an MCP3208 ADC, one TMR stick, a few but
 | Green quarter | Just connected, showing the player number Windows gave it. The light effect follows |
 | Amber blink | Battery low |
 
-**Light effects:** rainbow (the default), comet, breathe, twinkle, stick (glows where the left stick points) and the original green player light. Your choice is saved. The math is in `components/pad_core/pad_ring.c`.
+**Light effects:** rainbow (the default), comet, breathe, twinkle, stick (glows where the left stick points), triggers (each side fills as you pull), fire and the original green player light. Rumble flashes the ring white in all of them but the player light. Your choice is saved. The math is in `components/pad_core/pad_ring.c`.
 
 A quick GUIDE tap reaches the PC when you let go, because the controller first waits to see whether you want a light command.
 

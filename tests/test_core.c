@@ -171,23 +171,35 @@ static int bright(pad_rgb_t c) { return c.r + c.g + c.b; }
 static void test_ring(void)
 {
     pad_rgb_t p[12], q[12];
+    const pad_ring_live_t rest = {0}, right = {.lx = 32767}, down = {.ly = -32768}, pull = {.lt = 128, .rt = 255};
     for (int h = 0; h < 256; h++) CHECK(bright(pad_ring_hue((uint8_t)h)) == 255);
 
-    pad_ring_draw(PAD_RING_RAINBOW, 0, 0, 0, p, 12);
-    pad_ring_draw(PAD_RING_RAINBOW, 500, 0, 0, q, 12);              // a quarter turn later
+    pad_ring_draw(PAD_RING_RAINBOW, 0, &rest, p, 12);
+    pad_ring_draw(PAD_RING_RAINBOW, 500, &rest, q, 12);              // a quarter turn later
     for (int i = 0; i < 12; i++) CHECK(abs(p[i].r - q[(i + 3) % 12].r) <= 6 && abs(p[i].b - q[(i + 3) % 12].b) <= 6);
 
     // No effect may draw more current than the rainbow.
     for (int e = 0; e < PAD_RING_COUNT; e++) {
         for (uint32_t ms = 0; ms < 30000; ms += 20) {
-            pad_ring_draw((pad_ring_effect_t)e, ms, (int16_t)(ms * 2), -20000, p, 12);
+            const pad_ring_live_t live = {(int16_t)(ms * 2), -20000, (uint8_t)(ms / 20), (uint8_t)(ms / 60)};
+            pad_ring_draw((pad_ring_effect_t)e, ms, &live, p, 12);
+            pad_ring_flash((uint8_t)(ms / 100), p, 12);
             for (int i = 0; i < 12; i++) CHECK(bright(p[i]) <= 258);
         }
     }
-    pad_ring_draw(PAD_RING_STICK, 0, 32767, 0, p, 12);              // right = 3 o'clock, LEDs 2 and 3
+    pad_ring_draw(PAD_RING_STICK, 0, &right, p, 12);              // right = 3 o'clock, LEDs 2 and 3
     for (int i = 0; i < 12; i++) CHECK((i == 2 || i == 3) == (bright(p[i]) > 200));
-    pad_ring_draw(PAD_RING_STICK, 0, 0, -32768, p, 12);             // down
+    pad_ring_draw(PAD_RING_STICK, 0, &down, p, 12);             // down
     CHECK(bright(p[5]) > 200 && bright(p[6]) > 200 && bright(p[0]) == 0);
+
+    pad_ring_draw(PAD_RING_TRIGGERS, 0, &pull, p, 12);              // right full, left half
+    for (int i = 0; i < 9; i++) CHECK(bright(p[i]) >= 250);
+    CHECK(bright(p[10]) == 20 && bright(p[11]) == 20 && p[0].r == 255 && p[5].g == 255);
+    memcpy(q, p, sizeof q);
+    pad_ring_flash(0, q, 12);
+    CHECK(memcmp(p, q, sizeof q) == 0);
+    pad_ring_flash(255, q, 12);
+    CHECK(q[11].r == 85 && q[11].g == 85 && q[11].b == 85);
 }
 
 int main(void)

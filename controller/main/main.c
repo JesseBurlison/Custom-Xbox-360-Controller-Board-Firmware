@@ -190,7 +190,6 @@ static void pad_task(void *arg)
             settings_save_look(&look);
             look_changed = false;
         }
-        ring_stick(in.pad.lx, in.pad.ly);
 
         if (pad_hold(&hold_off, (b & PAD_BTN_GUIDE) && !guide.used, HOLD_OFF_MS, now)) power_off();
         const uint16_t combo = PAD_BTN_BACK | PAD_BTN_START;
@@ -233,6 +232,8 @@ static void pad_task(void *arg)
             else mode = link == LINK_PAIRING ? RING_PAIRING : RING_SEARCHING;
         }
         rumble_set(fb.rumble_big, fb.rumble_small, rumble_limit(battery));
+        const pad_ring_live_t live = {in.pad.lx, in.pad.ly, in.pad.lt, in.pad.rt};
+        ring_live(&live, fb.rumble_big > fb.rumble_small ? fb.rumble_big : fb.rumble_small);
 
         if (cal_run.step == CAL_SETTLE || cal_run.step == CAL_CENTER) mode = RING_CAL_CENTER;
         else if (cal_run.step == CAL_RANGE) mode = RING_CAL_RANGE;

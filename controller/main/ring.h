@@ -21,5 +21,6 @@ void ring_set(ring_mode_t mode, uint8_t led_pattern, uint8_t battery_pct);
 // What to show while connected. level is 0 (dark) to RING_LEVELS - 1.
 #define RING_LEVELS 5
 void ring_look(pad_ring_effect_t effect, int level);
-void ring_stick(int16_t lx, int16_t ly);   // for the effect that follows the stick
+// For the effects that react. rumble flashes the ring in every effect but the player light.
+void ring_live(const pad_ring_live_t *live, uint8_t rumble);
 void ring_off(void);   // stops drawing and cuts power, before sleep

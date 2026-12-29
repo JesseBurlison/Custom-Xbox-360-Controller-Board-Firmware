@@ -15,13 +15,15 @@
 #define LOW_BATTERY_PCT 10
 
 #define REVEAL_MS 2500            // how long the player number shows before the effect
+#define FLASH_FADE 16             // out of 255, per frame
 #define SAVE_POWER_PCT 30         // below this, the ring is held to LED_BRIGHTNESS
 
 static const uint8_t levels[RING_LEVELS] = {0, 15, LED_BRIGHTNESS, 90, 180};
 
 static atomic_uint current;       // mode | pattern << 8 | battery << 16
 static atomic_uint look;          // effect | level << 8
-static atomic_uint stick;         // lx | ly << 16
+static atomic_uint live_stick;    // lx | ly << 16
+static atomic_uint live_rest;     // lt | rt << 8 | rumble << 16
 static atomic_bool stop, stopped;
 
 // LED 0 is at 12 o'clock and they run clockwise. Player 1 is top left, 2 top
@@ -51,8 +53,15 @@ static void draw_effect(pad_ring_effect_t effect, int level, uint8_t battery, ui
     int k = levels[level];
     if (battery < SAVE_POWER_PCT && k > LED_BRIGHTNESS) k = LED_BRIGHTNESS;
     pad_rgb_t c[LED_COUNT];
-    unsigned s = atomic_load(&stick);
-    pad_ring_draw(effect, frame * FRAME_MS, (int16_t)s, (int16_t)(s >> 16), c, LED_COUNT);
+    unsigned s = atomic_load(&live_stick), t = atomic_load(&live_rest);
+    const pad_ring_live_t live = {(int16_t)s, (int16_t)(s >> 16), (uint8_t)t, (uint8_t)(t >> 8)};
+    pad_ring_draw(effect, frame * FRAME_MS, &live, c, LED_COUNT);
+
+    // Follows rumble up at once, then fades over about a third of a second.
+    static int flash;
+    int rumble = (int)(t >> 16 & 0xFF);
+    flash = rumble > flash - FLASH_FADE ? rumble : flash - FLASH_FADE;
+    pad_ring_flash((uint8_t)flash, c, LED_COUNT);
     for (int i = 0; i < LED_COUNT; i++) {
         ws2812_set(i, (uint8_t)(c[i].r * k / 255), (uint8_t)(c[i].g * k / 255), (uint8_t)(c[i].b * k / 255));
     }
@@ -132,9 +141,10 @@ void ring_look(pad_ring_effect_t effect, int level)
     atomic_store(&look, (unsigned)effect | (unsigned)level << 8);
 }
 
-void ring_stick(int16_t lx, int16_t ly)
+void ring_live(const pad_ring_live_t *live, uint8_t rumble)
 {
-    atomic_store(&stick, (unsigned)(uint16_t)lx | (unsigned)(uint16_t)ly << 16);
+    atomic_store(&live_stick, (unsigned)(uint16_t)live->lx | (unsigned)(uint16_t)live->ly << 16);
+    atomic_store(&live_rest, (unsigned)live->lt | (unsigned)live->rt << 8 | (unsigned)rumble << 16);
 }
 
 void ring_off(void)
