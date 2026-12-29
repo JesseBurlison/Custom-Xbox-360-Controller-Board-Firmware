@@ -6,6 +6,7 @@
 #include "pad_button.h"
 #include "pad_linkmon.h"
 #include "pad_proto.h"
+#include "pad_ring.h"
 
 #define CHECK(x) do { if (!(x)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); exit(1); } } while (0)
 
@@ -143,6 +144,52 @@ static void test_link(void)
     CHECK(m.state == PAD_LINK_DOWN);
 }
 
+static void test_guide(void)
+{
+    pad_guide_t g = {0};
+    uint16_t cmd;
+    const uint16_t G = PAD_BTN_GUIDE, U = PAD_BTN_UP, R = PAD_BTN_RIGHT, A = PAD_BTN_A;
+    // A tap reaches the PC once let go.
+    CHECK(pad_guide(&g, G, 1000, &cmd) == 0 && !cmd);
+    CHECK(pad_guide(&g, 0, 1100, &cmd) == G && pad_guide(&g, 0, 1159, &cmd) == G && pad_guide(&g, 0, 1160, &cmd) == 0);
+    // So does a long press.
+    CHECK(pad_guide(&g, G, 2000, &cmd) == 0 && pad_guide(&g, G, 2600, &cmd) == G && pad_guide(&g, 0, 3000, &cmd) == 0);
+    // GUIDE + D-pad is a command, once per press, and the PC sees neither.
+    CHECK(pad_guide(&g, G | A, 4000, &cmd) == A && !cmd);
+    CHECK(pad_guide(&g, G | A | R, 4100, &cmd) == A && cmd == R);
+    CHECK(pad_guide(&g, G | A | R, 4101, &cmd) == A && !cmd && g.used);
+    CHECK(pad_guide(&g, G, 4200, &cmd) == 0 && pad_guide(&g, G | R, 4300, &cmd) == 0 && cmd == R);
+    CHECK(pad_guide(&g, G, 9000, &cmd) == 0);
+    CHECK(pad_guide(&g, G | R, 9001, &cmd) == 0 && pad_guide(&g, R, 9100, &cmd) == 0 && !cmd);   // GUIDE let go first
+    CHECK(pad_guide(&g, 0, 9200, &cmd) == 0 && pad_guide(&g, R, 9300, &cmd) == R && !cmd);
+    // A direction already held when GUIDE goes down keeps working.
+    CHECK(pad_guide(&g, U, 9400, &cmd) == U && pad_guide(&g, U | G, 9500, &cmd) == U && !cmd);
+}
+
+static int bright(pad_rgb_t c) { return c.r + c.g + c.b; }
+
+static void test_ring(void)
+{
+    pad_rgb_t p[12], q[12];
+    for (int h = 0; h < 256; h++) CHECK(bright(pad_ring_hue((uint8_t)h)) == 255);
+
+    pad_ring_draw(PAD_RING_RAINBOW, 0, 0, 0, p, 12);
+    pad_ring_draw(PAD_RING_RAINBOW, 500, 0, 0, q, 12);              // a quarter turn later
+    for (int i = 0; i < 12; i++) CHECK(abs(p[i].r - q[(i + 3) % 12].r) <= 6 && abs(p[i].b - q[(i + 3) % 12].b) <= 6);
+
+    // No effect may draw more current than the rainbow.
+    for (int e = 0; e < PAD_RING_COUNT; e++) {
+        for (uint32_t ms = 0; ms < 30000; ms += 20) {
+            pad_ring_draw((pad_ring_effect_t)e, ms, (int16_t)(ms * 2), -20000, p, 12);
+            for (int i = 0; i < 12; i++) CHECK(bright(p[i]) <= 258);
+        }
+    }
+    pad_ring_draw(PAD_RING_STICK, 0, 32767, 0, p, 12);              // right = 3 o'clock, LEDs 2 and 3
+    for (int i = 0; i < 12; i++) CHECK((i == 2 || i == 3) == (bright(p[i]) > 200));
+    pad_ring_draw(PAD_RING_STICK, 0, 0, -32768, p, 12);             // down
+    CHECK(bright(p[5]) > 200 && bright(p[6]) > 200 && bright(p[0]) == 0);
+}
+
 int main(void)
 {
     test_packets();
@@ -152,5 +199,7 @@ int main(void)
     test_calibration();
     test_buttons();
     test_link();
+    test_guide();
+    test_ring();
     puts("all tests passed");
 }

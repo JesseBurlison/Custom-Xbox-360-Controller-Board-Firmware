@@ -35,6 +35,8 @@ You need two ESP32-S3-DevKitC-1 boards, an MCP3208 ADC, one TMR stick, a few but
 | SYNC | 2 s | Pairs with a dongle |
 | BACK + START | 3 s | Starts calibration |
 | GUIDE | 5 s | Turns the controller off; press GUIDE to wake it |
+| GUIDE + D-pad left or right | tap | Changes the light effect |
+| GUIDE + D-pad up or down | tap | Changes the ring's brightness; the lowest step is dark |
 | BOOT, on the dongle | 1 s | Pairs with a different controller |
 
 **Calibration:** the ring goes white, so let go of the sticks and triggers. When it turns purple, roll the sticks around their edges, pull the triggers fully, then press A. Green means saved. Red means something didn't move far enough, and the old calibration is kept. B cancels.
@@ -43,8 +45,12 @@ You need two ESP32-S3-DevKitC-1 boards, an MCP3208 ADC, one TMR stick, a few but
 |---|---|
 | Green dot circling | Looking for the dongle |
 | Two blue dots | Pairing |
-| Green quarter | Connected, showing the player number Windows gave it |
+| Green quarter | Just connected, showing the player number Windows gave it. The light effect follows |
 | Amber blink | Battery low |
+
+**Light effects:** rainbow (the default), comet, breathe, twinkle, stick (glows where the left stick points) and the original green player light. Your choice is saved. The math is in `components/pad_core/pad_ring.c`.
+
+A quick GUIDE tap reaches the PC when you let go, because the controller first waits to see whether you want a light command.
 
 The controller sleeps after 10 minutes without input, or 2 minutes if it can't find the dongle.
 

@@ -149,6 +149,12 @@ static void pad_task(void *arg)
     pad_cal_t cal;
     settings_load_cal(&cal);
 
+    settings_look_t look;
+    settings_load_look(&look);
+    ring_look((pad_ring_effect_t)look.effect, look.level);
+    pad_guide_t guide = {0};
+    bool look_changed = false;
+
     pad_hold_t hold_pair = {0}, hold_cal = {0}, hold_off = {0};
     ring_mode_t result = RING_OK;
     uint32_t result_until = 0, last_active = now_ms(), last_log = last_active;
@@ -168,7 +174,25 @@ static void pad_task(void *arg)
         inputs_read(&cal, now, &in);
         const uint16_t b = in.pad.buttons;
 
-        if (pad_hold(&hold_off, b & PAD_BTN_GUIDE, HOLD_OFF_MS, now)) power_off();
+        // GUIDE + D-pad: left and right pick the light effect, up and down the brightness.
+        uint16_t command;
+        pad_state_t play = in.pad;
+        play.buttons = pad_guide(&guide, b, now, &command);
+        if (command && cal_run.step == CAL_IDLE) {
+            if (command == PAD_BTN_RIGHT) look.effect = (look.effect + 1) % PAD_RING_COUNT;
+            if (command == PAD_BTN_LEFT) look.effect = (look.effect + PAD_RING_COUNT - 1) % PAD_RING_COUNT;
+            if (command == PAD_BTN_UP && look.level < RING_LEVELS - 1) look.level++;
+            if (command == PAD_BTN_DOWN && look.level > 0) look.level--;
+            ring_look((pad_ring_effect_t)look.effect, look.level);
+            look_changed = true;
+        }
+        if (look_changed && !(b & PAD_BTN_GUIDE)) {   // once, when GUIDE is let go
+            settings_save_look(&look);
+            look_changed = false;
+        }
+        ring_stick(in.pad.lx, in.pad.ly);
+
+        if (pad_hold(&hold_off, (b & PAD_BTN_GUIDE) && !guide.used, HOLD_OFF_MS, now)) power_off();
         const uint16_t combo = PAD_BTN_BACK | PAD_BTN_START;
         if (pad_hold(&hold_cal, (b & combo) == combo, HOLD_CAL_MS, now) && cal_run.step == CAL_IDLE) {
             cal_go(CAL_SETTLE, now);
@@ -183,7 +207,7 @@ static void pad_task(void *arg)
 
         // Games shouldn't see the sticks being swept around.
         const pad_state_t neutral = {0};
-        const pad_state_t *out = calibrating ? &neutral : &in.pad;
+        const pad_state_t *out = calibrating ? &neutral : &play;
 
         // The cable wins. The radio goes quiet so the PC sees only one pad.
         bool usb = xinput_usb_ready();

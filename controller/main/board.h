@@ -72,7 +72,7 @@
 #define PIN_LED_POWER 47             // high = LED ring powered
 #define PIN_LED_DATA 48
 #define LED_COUNT 12
-#define LED_BRIGHTNESS 40            // 0-255, applied to every color
+#define LED_BRIGHTNESS 40            // 0-255, for status lights and the middle effect level
 // Motors run from whatever powers the board, so cap them near the 3 V they were
 // presumably made for. Tune once the real motors have been measured.
 #define RUMBLE_MAX_PCT_AA 100
