@@ -41,6 +41,9 @@ KiCad still lists a few warnings: overlapping part outlines at SW3/J4, D12/J10 a
 8. **Screen (J10):** compare the seller's pin order with the schematic.
 9. **Headset jack (J11) and inductors (L1, L2):** check the jack's pinout and the inductors' current ratings against their data sheets.
 10. **Part outlines:** check that SW3/J4, D12/J10 and D1/J1 don't touch.
+11. **Light pipe:** measure the clear ring around the guide button: how far it sticks down inside the shell, its inner and outer diameters, whether it is split into four sections, and whether it is tinted. It must not press on the LEDs (D1 to D12, 0.84 mm tall).
+
+**On hold: `3d/led-diffuser.stl`.** Don't print it yet, and delete it from the PETG plate before you print that. The scans don't show the original light pipe, and the two probably won't both fit. Try the ring with only the original pipe first. `3d/assembly-draft-A.step` also shows an older, shorter stick shape.
 
 ## When assembling
 
