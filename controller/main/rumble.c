@@ -21,14 +21,14 @@ void rumble_start(void)
     }
 }
 
-void rumble_set(uint8_t big, uint8_t small)
+void rumble_set(uint8_t big, uint8_t small, int max_pct)
 {
-    static uint8_t last[2];
-    const uint8_t now[] = {big, small};
+    static uint32_t last[2];
+    const uint32_t now[] = {big * 1023u * (uint32_t)max_pct / (255u * 100u), small * 1023u * (uint32_t)max_pct / (255u * 100u)};
     for (int i = 0; i < 2; i++) {
         if (now[i] == last[i]) continue;
         last[i] = now[i];
-        ledc_set_duty(LEDC_LOW_SPEED_MODE, (ledc_channel_t)i, now[i] * 1023u * RUMBLE_MAX_PCT / (255u * 100u));
+        ledc_set_duty(LEDC_LOW_SPEED_MODE, (ledc_channel_t)i, now[i]);
         ledc_update_duty(LEDC_LOW_SPEED_MODE, (ledc_channel_t)i);
     }
 }

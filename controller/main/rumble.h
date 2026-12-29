@@ -3,4 +3,5 @@
 #include <stdint.h>
 
 void rumble_start(void);
-void rumble_set(uint8_t big, uint8_t small);
+// max_pct caps the average motor voltage as a share of the supply.
+void rumble_set(uint8_t big, uint8_t small, int max_pct);

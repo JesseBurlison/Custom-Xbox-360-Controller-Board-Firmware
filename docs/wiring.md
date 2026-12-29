@@ -1,6 +1,6 @@
 # Phase 1 wiring
 
-For an ESP32-S3-DevKitC-1. Pins are set in `controller/main/board.h`.
+For an ESP32-S3-DevKitC-1. Pins are set in `controller/main/board.h`. The custom board uses different pins: set `BOARD_REV_A` to 1 there.
 
 ## ADC and sticks
 

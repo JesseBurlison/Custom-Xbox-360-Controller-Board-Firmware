@@ -1,0 +1,7 @@
+(footprint "WIRE2" (version 20221018) (generator controller_board) (layer "F.Cu") (attr through_hole)
+  (fp_text reference "REF**" (at 0 0) (layer "F.SilkS") hide (effects (font (size 0.8 0.8) (thickness 0.12))))
+  (fp_text value "WIRE2" (at 0 2) (layer "F.Fab") hide (effects (font (size 0.8 0.8) (thickness 0.12))))
+  (pad "1" thru_hole circle (at -1.750 0.000) (size 2.400 2.400) (drill 1.000) (layers "*.Cu" "*.Mask"))
+  (pad "2" thru_hole circle (at 1.750 0.000) (size 2.400 2.400) (drill 1.000) (layers "*.Cu" "*.Mask"))
+  (fp_rect (start -3.200 -1.500) (end 3.200 1.500) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+)

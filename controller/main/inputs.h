@@ -15,3 +15,4 @@ typedef struct {
 void    inputs_start(void);
 void    inputs_read(const pad_cal_t *cal, uint32_t now_ms, inputs_t *out);
 uint8_t inputs_battery_pct(void);        // PAD_BATTERY_UNKNOWN if not fitted
+bool    inputs_on_usb_power(void);

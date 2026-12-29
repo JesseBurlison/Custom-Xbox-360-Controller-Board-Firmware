@@ -116,12 +116,12 @@ static bool active(const inputs_t *in)
 static void power_off(void)
 {
     ESP_LOGI(TAG, "sleeping; press GUIDE to wake");
-    rumble_set(0, 0);
+    rumble_set(0, 0, 0);
     link_goodbye();
     ring_off();
+    esp_wifi_stop();   // before the wait below, so a stuck button can't drain the cells through the radio
     while (gpio_get_level(PIN_GUIDE) == 0) vTaskDelay(pdMS_TO_TICKS(20));   // or it would wake at once
     vTaskDelay(pdMS_TO_TICKS(50));
-    esp_wifi_stop();
 
     esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);        // keeps the pull-up alive
     rtc_gpio_pulldown_dis(PIN_GUIDE);
@@ -131,6 +131,13 @@ static void power_off(void)
 }
 
 // ---- Main loop ----
+
+static int rumble_limit(uint8_t battery)
+{
+    if (inputs_on_usb_power()) return RUMBLE_MAX_PCT_USB;
+    if (battery < RUMBLE_OFF_BELOW_PCT) return 0;
+    return battery < RUMBLE_HALF_BELOW_PCT ? RUMBLE_MAX_PCT_AA / 2 : RUMBLE_MAX_PCT_AA;
+}
 
 static void pad_task(void *arg)
 {
@@ -147,6 +154,7 @@ static void pad_task(void *arg)
     uint32_t result_until = 0, last_active = now_ms(), last_log = last_active;
     uint32_t late_ticks = 0, link_seen = last_active;
     uint8_t battery = PAD_BATTERY_UNKNOWN;
+    int empty_readings = 0;
     // Start as if a cable is in, so USB has time to come up before the radio does.
     uint32_t usb_seen = last_active;
     bool was_wired = true;
@@ -200,7 +208,7 @@ static void pad_task(void *arg)
             if (link == LINK_UP) link_seen = now;
             else mode = link == LINK_PAIRING ? RING_PAIRING : RING_SEARCHING;
         }
-        rumble_set(fb.rumble_big, fb.rumble_small);
+        rumble_set(fb.rumble_big, fb.rumble_small, rumble_limit(battery));
 
         if (cal_run.step == CAL_SETTLE || cal_run.step == CAL_CENTER) mode = RING_CAL_CENTER;
         else if (cal_run.step == CAL_RANGE) mode = RING_CAL_RANGE;
@@ -216,6 +224,8 @@ static void pad_task(void *arg)
         if (now - last_log >= 1000) {
             last_log = now;
             battery = inputs_battery_pct();
+            empty_readings = battery == 0 && !inputs_on_usb_power() ? empty_readings + 1 : 0;
+            if (empty_readings >= EMPTY_READINGS) power_off();
 #if LOG_INPUTS
             ESP_LOGI(TAG, "raw %4u %4u %4u %4u %4u %4u | stick %6d %6d %6d %6d | trig %3u %3u | btn %04x | late %lu",
                      in.raw[0], in.raw[1], in.raw[2], in.raw[3], in.raw[4], in.raw[5], in.pad.lx, in.pad.ly,

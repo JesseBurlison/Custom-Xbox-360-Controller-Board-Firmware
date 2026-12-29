@@ -6,11 +6,19 @@
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "esp_check.h"
+#include "esp_rom_sys.h"
 #include "pad_button.h"
 
 #define SYNC_BIT (1u << 16)   // above the 16 pad buttons
 #define STICK_SAMPLES 2       // averaged; 4 also fits in 1 ms, 8 does not
 
+#if BOARD_REV_A
+// Bit n is the n-th bit out of the chain: U8 inputs D7..D0, then U7 D7..D0.
+static const uint32_t chain[16] = {
+    0,              PAD_BTN_R3,   PAD_BTN_START, PAD_BTN_RB, PAD_BTN_Y,     PAD_BTN_X,    PAD_BTN_B,  PAD_BTN_A,
+    SYNC_BIT,       PAD_BTN_BACK, PAD_BTN_LB,    PAD_BTN_L3, PAD_BTN_RIGHT, PAD_BTN_DOWN, PAD_BTN_UP, PAD_BTN_LEFT,
+};
+#else
 static const struct { uint8_t pin; uint32_t bit; } buttons[] = {
     {PIN_A, PAD_BTN_A},       {PIN_B, PAD_BTN_B},         {PIN_X, PAD_BTN_X},
     {PIN_Y, PAD_BTN_Y},       {PIN_UP, PAD_BTN_UP},       {PIN_DOWN, PAD_BTN_DOWN},
@@ -20,6 +28,7 @@ static const struct { uint8_t pin; uint32_t bit; } buttons[] = {
     {PIN_SYNC, SYNC_BIT},
 };
 #define BUTTON_COUNT (sizeof buttons / sizeof buttons[0])
+#endif
 
 static const uint8_t axis_channel[PAD_AXIS_COUNT] = {
     [PAD_AXIS_LX] = ADC_CH_LX, [PAD_AXIS_LY] = ADC_CH_LY, [PAD_AXIS_RX] = ADC_CH_RX,
@@ -31,10 +40,19 @@ static pad_debounce_t      debounce;
 
 void inputs_start(void)
 {
+#if BOARD_REV_A
+    gpio_config_t in = {.pin_bit_mask = 1ull << PIN_GUIDE | 1ull << PIN_BTN_DATA | 1ull << PIN_USB_PRESENT,
+                        .mode = GPIO_MODE_INPUT, .pull_up_en = GPIO_PULLUP_ENABLE};
+    ESP_ERROR_CHECK(gpio_config(&in));
+    gpio_config_t out = {.pin_bit_mask = 1ull << PIN_BTN_LATCH | 1ull << PIN_BTN_CLK, .mode = GPIO_MODE_OUTPUT};
+    ESP_ERROR_CHECK(gpio_config(&out));
+    gpio_set_level(PIN_BTN_LATCH, 1);
+#else
     uint64_t mask = 0;
     for (size_t i = 0; i < BUTTON_COUNT; i++) mask |= 1ull << buttons[i].pin;
     gpio_config_t io = {.pin_bit_mask = mask, .mode = GPIO_MODE_INPUT, .pull_up_en = GPIO_PULLUP_ENABLE};
     ESP_ERROR_CHECK(gpio_config(&io));
+#endif
 
     spi_bus_config_t bus = {
         .mosi_io_num = PIN_ADC_MOSI, .miso_io_num = PIN_ADC_MISO, .sclk_io_num = PIN_ADC_SCK,
@@ -45,6 +63,28 @@ void inputs_start(void)
         .clock_speed_hz = ADC_CLOCK_HZ, .mode = 0, .spics_io_num = PIN_ADC_CS, .queue_size = 1,
     };
     ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &dev, &adc));
+}
+
+static uint32_t buttons_read(void)
+{
+    uint32_t down = 0;
+#if BOARD_REV_A
+    // Each gpio_set_level takes far longer than the chip's nanosecond timings.
+    gpio_set_level(PIN_BTN_LATCH, 0);
+    esp_rom_delay_us(1);
+    gpio_set_level(PIN_BTN_LATCH, 1);
+    for (int i = 0; i < 16; i++) {
+        if (gpio_get_level(PIN_BTN_DATA) == 0) down |= chain[i];
+        gpio_set_level(PIN_BTN_CLK, 1);
+        gpio_set_level(PIN_BTN_CLK, 0);
+    }
+    if (gpio_get_level(PIN_GUIDE) == 0) down |= PAD_BTN_GUIDE;
+#else
+    for (size_t i = 0; i < BUTTON_COUNT; i++) {
+        if (gpio_get_level(buttons[i].pin) == 0) down |= buttons[i].bit;
+    }
+#endif
+    return down;
 }
 
 static uint16_t adc_read(uint8_t ch)
@@ -69,11 +109,7 @@ void inputs_read(const pad_cal_t *cal, uint32_t now_ms, inputs_t *out)
 {
     memset(out, 0, sizeof *out);
 
-    uint32_t raw = 0;
-    for (size_t i = 0; i < BUTTON_COUNT; i++) {
-        if (gpio_get_level(buttons[i].pin) == 0) raw |= buttons[i].bit;
-    }
-    uint32_t down = pad_debounce(&debounce, raw, now_ms);
+    uint32_t down = pad_debounce(&debounce, buttons_read(), now_ms);
     out->pad.buttons = (uint16_t)down;
     out->sync = down & SYNC_BIT;
 
@@ -97,8 +133,9 @@ void inputs_read(const pad_cal_t *cal, uint32_t now_ms, inputs_t *out)
 uint8_t inputs_battery_pct(void)
 {
 #if BOARD_HAS_BATTERY
-    // Rough LiPo curve. Good enough for a low-battery warning.
-    static const struct { int mv, pct; } curve[] = {{4150, 100}, {3900, 75}, {3750, 45}, {3650, 20}, {3500, 5}, {3300, 0}};
+    // Two alkaline AAs under load, roughly. Rechargeables hold about 2.4 V until
+    // nearly empty, so they read about half full for most of their charge.
+    static const struct { int mv, pct; } curve[] = {{3000, 100}, {2700, 75}, {2500, 50}, {2300, 25}, {2150, 8}, {2000, 0}};
     int mv = adc_average(ADC_CH_BATTERY, 4) * 2 * 3300 / 4096;
     if (mv >= curve[0].mv) return 100;
     for (size_t i = 1; i < sizeof curve / sizeof curve[0]; i++) {
@@ -110,5 +147,14 @@ uint8_t inputs_battery_pct(void)
     return 0;
 #else
     return PAD_BATTERY_UNKNOWN;
+#endif
+}
+
+bool inputs_on_usb_power(void)
+{
+#if BOARD_REV_A
+    return gpio_get_level(PIN_USB_PRESENT);
+#else
+    return true;   // a breadboard always is
 #endif
 }

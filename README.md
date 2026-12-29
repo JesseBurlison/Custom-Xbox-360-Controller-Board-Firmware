@@ -5,7 +5,9 @@ Firmware for a replacement board that goes inside a wireless Xbox 360 controller
 - **Controller:** ESP32-S3, TMR sticks, 12-LED RGB ring, rumble. Uses USB-C when plugged into a PC and the radio otherwise.
 - **Dongle:** a second ESP32-S3 that receives the radio link and shows up in Windows as a wired Xbox 360 controller, so games get normal XInput with no driver to install.
 
-**Status:** both images compile and the logic tests pass. None of it has run on real hardware yet.
+- **Board:** a routed KiCad design in [hardware/](hardware/README.md), sized from 3D scans of the shell. Runs from two AA cells or USB-C.
+
+**Status:** both images compile and the logic tests pass. None of it has run on real hardware yet, and the board is a draft: don't order it yet.
 
 ## Try it on a breadboard
 
@@ -56,7 +58,8 @@ components/pad_radio/   ESP-NOW link
 components/xinput_usb/  Xbox 360 USB device
 components/ws2812/      RGB LEDs
 tests/                  PC tests for pad_core: run tests/run.sh
-docs/                   design, wiring, hardware and roadmap
+hardware/               KiCad board, schematic, parts list and 3D files
+docs/                   design, wiring, hardware, measurements and roadmap
 ```
 
 ## Good to know
