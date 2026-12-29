@@ -21,7 +21,9 @@
 
 ## Decisions to make before milestone 6
 
-**Pins.** The current plan uses 23 GPIOs. The screen needs about 4 more, and an audio codec about 7. That does not fit, so the PCB should read its buttons through two 74HC165 shift registers. That frees about 12 pins. GUIDE must stay on its own pin, because it wakes the chip.
+**Pins.** The current plan uses 24 GPIOs. The screen needs about 4 more, an audio codec about 7, and USB power detection 1. That does not fit, so the PCB should read its buttons through two 74HC165 shift registers. That frees about 12 pins. GUIDE must stay on its own pin, because it wakes the chip.
+
+**USB power detection.** Bring USB-C's 5 V to a GPIO through a divider. Without it, firmware can't tell an unplugged cable from a sleeping PC, and has to guess from a timeout.
 
 **Audio.** The jack and codec go on the first PCB, because space and pins are hard to add later. The software comes last. It needs a USB sound device on the dongle alongside XInput, and compressed audio on the radio that never delays an input packet. The ESP32-S3 has no classic Bluetooth, so Bluetooth audio isn't a shortcut.
 

@@ -34,6 +34,10 @@ static void on_usb_feedback(const pad_feedback_t *f)
     atomic_store(&usb_feedback, f->rumble_big | (unsigned)f->rumble_small << 8 | (unsigned)f->led_pattern << 16);
 }
 
+// What the PC wants right now. Zero while it is asleep or gone, because it can't
+// tell us to stop the motors then.
+static unsigned pc_feedback(void) { return xinput_usb_ready() ? atomic_load(&usb_feedback) : 0; }
+
 static struct {
     pad_linkmon_t mon;
     bool          paired;       // a peer is saved
@@ -55,6 +59,7 @@ static void attach(bool on)
 {
     if (on == d.attached) return;
     d.attached = on;
+    atomic_store(&usb_feedback, 0);   // don't replay old rumble on the next connection
     ESP_LOGI(TAG, "%s", on ? "controller connected" : "controller gone");
     xinput_usb_attach(on);
 }
@@ -85,7 +90,7 @@ static void restore_peer(void)
 
 static void send_feedback(uint32_t now)
 {
-    unsigned f = atomic_load(&usb_feedback);
+    unsigned f = pc_feedback();
     pad_feedback_t fb = {(uint8_t)f, (uint8_t)(f >> 8), (uint8_t)(f >> 16)};
     pad_pkt_feedback_t p = pad_make_feedback(&fb, d.fb_seq, pad_radio_channel());
     if (!pad_radio_send(&p, sizeof p)) return;   // still sending; the next pass retries
@@ -184,7 +189,7 @@ static void dongle_task(void *arg)
         else if (link == PAD_LINK_DOWN && d.attached && !xinput_usb_suspended()) attach(false);
 
         if (link == PAD_LINK_UP &&
-            (atomic_load(&usb_feedback) != d.fb_sent || now - d.fb_sent_ms >= FEEDBACK_PERIOD_MS)) {
+            (pc_feedback() != d.fb_sent || now - d.fb_sent_ms >= FEEDBACK_PERIOD_MS)) {
             send_feedback(now);
         }
 

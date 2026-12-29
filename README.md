@@ -19,8 +19,8 @@ You need two ESP32-S3-DevKitC-1 boards, an MCP3208 ADC, one TMR stick, a few but
    ```
    Replace `COM5` with your port. The first build downloads TinyUSB. Once a second, the log prints the raw stick readings and the buttons.
 3. Do the same for the other board from `dongle`.
-4. Connect the dongle's **USB** port to the PC. Nothing appears yet: the dongle stays hidden until a controller connects.
-5. Hold SYNC on the controller for 2 seconds. A new dongle is already listening. The ring turns green when they link.
+4. Connect the dongle's **USB** port to the PC. No game controller appears yet: the dongle stays hidden until a controller connects.
+5. Check that the controller's **USB** port isn't connected to a PC, then hold SYNC for 2 seconds. Pairing only works without a cable to a PC. A new dongle is already listening. The ring turns green when they link.
 6. Open `joy.cpl` in Windows, or any gamepad tester, and move the stick.
 7. Calibrate: hold BACK + START for 3 seconds.
 

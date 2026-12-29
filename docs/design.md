@@ -7,14 +7,14 @@ sticks, buttons -> controller (1 kHz) -> ESP-NOW, 500 packets/s -> dongle -> USB
 rumble, player LEDs <- controller <- ESP-NOW, 50/s and on change <- dongle <- Windows
 ```
 
-With a PC on the USB-C cable, the controller skips the radio and is the USB device itself. It first tells the dongle goodbye, so Windows never sees two pads.
+With a PC on the USB-C cable, the controller skips the radio and is the USB device itself. It first tells the dongle goodbye, so Windows should not see two pads. It returns to the radio one second after USB goes quiet.
 
 ## Radio
 
 - **Whole state every time.** Each 19-byte packet carries every button and axis, so a lost one is replaced 2 ms later. The firmware never queues old packets: if the last one is still in the air, it waits and sends newer data.
 - **12 Mbps instead of 1.** At ESP-NOW's default rate a packet takes most of a millisecond on air.
 - **Three channels only: 1, 6 and 11.** The dongle scans at startup and picks the quietest. The controller tries each in turn for 15 ms, sending a "probe" the dongle answers at once.
-- **Pairing.** The controller broadcasts a request. A dongle in pairing mode replies, and saves the pairing only after hearing a normal packet back, so a half-finished pairing never replaces a good one.
+- **Pairing.** The controller broadcasts a request. A dongle in pairing mode replies, and each side saves the pairing only after hearing a normal packet from the other. A half-finished pairing therefore leaves the old one in place.
 
 | Silence for | What happens |
 |---|---|
@@ -22,11 +22,11 @@ With a PC on the USB-C cable, the controller skips the radio and is the USB devi
 | 500 ms | Controller stops rumble and starts searching |
 | 5 s | Dongle disappears from Windows |
 
-If the PC is asleep, the dongle stays connected, so pressing GUIDE can wake it.
+**Waking the PC with GUIDE is untested and may not work.** It needs the controller to still be connected when the PC goes to sleep, and Windows to allow it.
 
 ## USB
 
-`xinput_usb` is a small TinyUSB class driver. Its descriptors follow a real wired pad, with one change: it asks to be polled every 1 ms instead of 4. Windows also requests a capabilities report; the driver refuses it, and Windows then assumes a standard pad with every control.
+`xinput_usb` is a small TinyUSB class driver. Its descriptors follow a real wired pad, with two changes: it asks to be polled every 1 ms instead of 4, and the two endpoints use different numbers, because the S3 is reported to corrupt input when they share one. Windows also requests a capabilities report. The device refuses it, and Windows then assumes a standard pad with every control.
 
 ## Tasks
 

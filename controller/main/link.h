@@ -15,5 +15,7 @@ link_status_t link_tick(const pad_state_t *s, uint8_t battery_pct, uint32_t now_
 // Latest rumble and LEDs from the PC. All zero when the link is down.
 pad_feedback_t link_feedback(void);
 // Tells the dongle we're leaving, so the PC doesn't see a frozen pad. Takes
-// about 20 ms. The next link_tick searches again.
+// about 25 ms. The next link_tick searches again.
 void          link_goodbye(void);
+// Call before the first link_tick after a pause, to forget old packets.
+void          link_resume(void);

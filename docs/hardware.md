@@ -62,6 +62,17 @@ No donor teardown was consulted, so everything here is open. Photograph both sid
 
 Measure stall current at 3.0 V and 4.2 V. The motors were presumably chosen for two AA cells (unverified), so firmware should cap PWM duty on a full LiPo. Check fit with a 1:1 paper print, then a bare board, before paying for assembly.
 
+### What is known so far
+
+| Item | Value | Source |
+|---|---|---|
+| Overall size | 154 × 105 × 61.3 mm | [Microsoft data sheet](https://download.microsoft.com/download/e/e/c/eec79cab-a9ea-432a-9c8b-f31aa3d5d144/TDS_XBOX360WirelessControllerForWindows_0704A.pdf) |
+| Post holes, original stick (Alps RKJXP) | 13.3 × 15.6 mm apart | [Magommo's adapter](https://github.com/Magommo/Xbox-360-Controller-Thumbstick-Adapter), made for the old 360 board |
+| Post holes, newer stick (Alps RKJXV) | 10.0 × 12.65 mm apart | Same file |
+| Everything else on the board | **Guess, ±4% or worse** | Scaled from a picture of an unproven replacement board |
+
+The two stick types are not interchangeable without an adapter. Later 360 boards also use surface-mount sticks. Check which pattern your TMR stick follows before layout.
+
 ## 4. TMR sticks
 
 No datasheet for the K-Silver JS13 Pro or a GuliKit module was found. The best electrical data is a [specification for a TMR "13 series" stick, YTMR-YG13-010](https://atta.szlcsc.com/upload/public/pdf/source/20251106/2A7D1C7BDACB10003D5CC77B0130C2FA.pdf), which names no manufacturer. Representative only.
@@ -100,7 +111,7 @@ A byte-aligned read takes 24 clocks, or 24 µs, plus at least 0.5 µs with chip 
 | 4 | 588 µs |
 | 8 | 1,176 µs, does not fit |
 
-These are wire times only; SPI driver overhead is extra for every read and must be measured. Start with 4 samples on the four stick axes and 1 on each trigger: 18 reads, 441 µs.
+These are wire times only; SPI driver overhead is extra for every read and must be measured. The firmware takes 2 samples on each stick axis and 1 on each trigger: 10 reads, 245 µs. Four per axis should also fit (18 reads, 441 µs).
 
 Do not run the ADC at 5 V to get 2 MHz; its output would then drive the ESP32-S3 above 3.3 V.
 
@@ -119,5 +130,7 @@ Figures are for the [WS2812C-2020](https://akizukidenshi.com/goodsaffix/ws2812c-
 - **Timing:** a zero is high for 220-380 ns, a one for 580-1,000 ns, and reset is low for more than 280 µs.
 
 For Phase 2, feed the ring from the BQ24074 system rail through the load switch. It carries about 4.4 V on USB, battery voltage otherwise. Disable the ring as it nears 3.7 V. For full colour down to an empty battery, add a 5 V boost converter.
+
+**Put a 100 k pull-down on the load switch enable.** GPIO 47 floats while the chip sleeps, so without it the ring can stay powered.
 
 Drive the data pin low before switching ring power off, or current can leak in through the data input (unverified). Fit 100 nF per LED.

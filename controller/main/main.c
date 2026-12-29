@@ -28,6 +28,7 @@ static const char *TAG = "pad";
 #define CAL_SETTLE_MS 1500    // time to let go of the sticks
 #define CAL_CENTER_MS 1000
 #define CAL_GIVE_UP_MS 60000
+#define USB_LOST_MS   1000    // wait this long before using the radio instead of USB
 #define RESULT_MS     1500    // how long the ring shows green or red
 
 static atomic_uint usb_feedback;   // big | small << 8 | pattern << 16
@@ -146,7 +147,9 @@ static void pad_task(void *arg)
     uint32_t result_until = 0, last_active = now_ms(), last_log = last_active;
     uint32_t late_ticks = 0, link_seen = last_active;
     uint8_t battery = PAD_BATTERY_UNKNOWN;
-    bool was_wired = false;
+    // Start as if a cable is in, so USB has time to come up before the radio does.
+    uint32_t usb_seen = last_active;
+    bool was_wired = true;
 
     for (;;) {
         uint32_t ticks = ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
@@ -157,7 +160,6 @@ static void pad_task(void *arg)
         inputs_read(&cal, now, &in);
         const uint16_t b = in.pad.buttons;
 
-        if (pad_hold(&hold_pair, in.sync, HOLD_PAIR_MS, now)) link_start_pairing(now);
         if (pad_hold(&hold_off, b & PAD_BTN_GUIDE, HOLD_OFF_MS, now)) power_off();
         const uint16_t combo = PAD_BTN_BACK | PAD_BTN_START;
         if (pad_hold(&hold_cal, (b & combo) == combo, HOLD_CAL_MS, now) && cal_run.step == CAL_IDLE) {
@@ -176,15 +178,20 @@ static void pad_task(void *arg)
         const pad_state_t *out = calibrating ? &neutral : &in.pad;
 
         // The cable wins. The radio goes quiet so the PC sees only one pad.
-        bool wired = xinput_usb_ready();
+        bool usb = xinput_usb_ready();
+        if (usb) usb_seen = now;
+        bool wired = usb || (was_wired && now - usb_seen < USB_LOST_MS);
         if (wired && !was_wired) link_goodbye();
+        if (!wired && was_wired) link_resume();
         was_wired = wired;
+        // Pairing needs the radio, so it does nothing on the cable.
+        if (pad_hold(&hold_pair, in.sync && !wired, HOLD_PAIR_MS, now)) link_start_pairing(now);
 
         ring_mode_t mode = RING_PLAYER;
         pad_feedback_t fb;
         if (wired) {
             xinput_usb_send(out);
-            unsigned f = atomic_load(&usb_feedback);
+            unsigned f = usb ? atomic_load(&usb_feedback) : 0;
             fb = (pad_feedback_t){(uint8_t)f, (uint8_t)(f >> 8), (uint8_t)(f >> 16)};
             link_seen = now;
         } else {

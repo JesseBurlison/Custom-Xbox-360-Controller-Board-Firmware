@@ -13,8 +13,10 @@
 #define XBOX360_VID 0x045E
 #define XBOX360_PID 0x028E
 
+// Different numbers on purpose: Espressif's XInput example reports that the S3
+// corrupts input reports when both directions share one.
 #define EP_IN   0x81
-#define EP_OUT  0x01
+#define EP_OUT  0x02
 #define EP_SIZE 32
 
 static const tusb_desc_device_t device_desc = {
@@ -124,8 +126,9 @@ static uint16_t drv_open(uint8_t rhport, const tusb_desc_interface_t *itf, uint1
     return (uint16_t)(p - start);
 }
 
-// Windows asks for a capabilities report here. Refusing makes it assume a
-// standard pad with every control, which is what we want.
+// We support no requests aimed at the interface. (Windows also asks the device
+// for a capabilities report. TinyUSB refuses that for us, and Windows then
+// assumes a standard pad with every control.)
 static bool drv_control(uint8_t rhport, uint8_t stage, const tusb_control_request_t *req)
 {
     return stage != CONTROL_STAGE_SETUP;
